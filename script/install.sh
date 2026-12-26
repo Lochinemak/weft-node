@@ -2,10 +2,17 @@
 set -euo pipefail
 
 REPO="${WEFT_NODE_REPO:-Lochinemak/weft-node}"
-INSTALL_BIN="/usr/local/bin/weft-node"
+INSTALL_DIR="/usr/local/weft-node"
+INSTALL_BIN="${INSTALL_DIR}/weft-node"
+CLI_BIN="/usr/local/bin/weft-node"
+CLI_SYMLINK="/usr/bin/weft-node"
 CONFIG_DIR="/etc/weft-node"
 CONFIG_FILE="${CONFIG_DIR}/config.yaml"
 SERVICE_FILE="/etc/systemd/system/weft-node.service"
+SCRIPT_DIR=""
+if [[ -n "${BASH_SOURCE[0]:-}" && -f "${BASH_SOURCE[0]}" ]]; then
+  SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+fi
 
 API_HOST=""
 NODE_ID=""
@@ -143,7 +150,7 @@ install_binary() {
   local base_url="https://github.com/${REPO}/releases/download/${tag}"
   local tmpdir
   tmpdir="$(mktemp -d)"
-  trap 'rm -rf "$tmpdir"' RETURN
+  trap 'rm -rf "${tmpdir:-}"' RETURN
 
   log "Downloading ${asset} (${tag})..."
   http_download "${base_url}/${asset}" "${tmpdir}/${asset}"
@@ -164,8 +171,29 @@ install_binary() {
 
   tar -xzf "${tmpdir}/${asset}" -C "$tmpdir"
   [[ -f "${tmpdir}/weft-node" ]] || die "archive did not contain weft-node binary"
+  mkdir -p "$INSTALL_DIR"
   install -m 0755 "${tmpdir}/weft-node" "$INSTALL_BIN"
   log "Installed ${INSTALL_BIN} ($("$INSTALL_BIN" --version 2>/dev/null || echo "$tag"))"
+}
+
+install_cli() {
+  local local_cli=""
+  if [[ -n "$SCRIPT_DIR" ]]; then
+    local_cli="${SCRIPT_DIR}/weft-node.sh"
+  fi
+  if [[ -n "$local_cli" && -f "$local_cli" ]]; then
+    install -m 0755 "$local_cli" "$CLI_BIN"
+  else
+    local tmpcli
+    tmpcli="$(mktemp)"
+    trap 'rm -f "${tmpcli:-}"' RETURN
+    http_download "https://raw.githubusercontent.com/${REPO}/main/script/weft-node.sh" "$tmpcli"
+    install -m 0755 "$tmpcli" "$CLI_BIN"
+  fi
+  if [[ -d /usr/bin && ( ! -e "$CLI_SYMLINK" || -L "$CLI_SYMLINK" ) ]]; then
+    ln -sf "$CLI_BIN" "$CLI_SYMLINK"
+  fi
+  log "Installed management CLI ${CLI_BIN}"
 }
 
 write_config() {
@@ -196,7 +224,7 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-ExecStart=/usr/local/bin/weft-node -c /etc/weft-node/config.yaml
+ExecStart=/usr/local/weft-node/weft-node -c /etc/weft-node/config.yaml
 Restart=on-failure
 RestartSec=5s
 LimitNOFILE=65536
@@ -231,7 +259,11 @@ do_uninstall() {
     systemctl stop weft-node 2>/dev/null || true
     systemctl disable weft-node 2>/dev/null || true
   fi
-  rm -f "$SERVICE_FILE" "$INSTALL_BIN"
+  rm -rf "$INSTALL_DIR"
+  rm -f "$SERVICE_FILE" "$CLI_BIN"
+  if [[ -L "$CLI_SYMLINK" ]]; then
+    rm -f "$CLI_SYMLINK"
+  fi
   if command -v systemctl >/dev/null 2>&1; then
     systemctl daemon-reload || true
   fi
@@ -250,10 +282,12 @@ do_update() {
   tag="$VERSION"
   [[ "$tag" == "latest" ]] && tag="$(resolve_latest_tag)"
   install_binary "$arch" "$tag"
+  install_cli
   if [[ -f "$SERVICE_FILE" ]]; then
+    write_service
     restart_service
   else
-    log "Binary updated. No systemd unit installed yet."
+    log "Binary and CLI updated. No systemd unit installed yet."
   fi
 }
 
@@ -280,6 +314,7 @@ do_install() {
   [[ "$tag" == "latest" ]] && tag="$(resolve_latest_tag)"
 
   install_binary "$arch" "$tag"
+  install_cli
   write_config
   write_service
   restart_service
@@ -287,10 +322,12 @@ do_install() {
   cat <<EOF
 
 weft-node installed and running!
-  Config : ${CONFIG_FILE}
-  Status : systemctl status weft-node
-  Logs   : journalctl -u weft-node -f
-  Update : bash install.sh --update
+  Config  : ${CONFIG_FILE}
+  Menu    : weft-node
+  Status  : weft-node status
+  Restart : weft-node restart
+  Logs    : weft-node log
+  Update  : weft-node update
 EOF
 }
 

@@ -5,7 +5,7 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-ExecStart=/usr/local/bin/weft-node -c /etc/weft-node/config.yaml
+ExecStart=/usr/local/weft-node/weft-node -c /etc/weft-node/config.yaml
 Restart=on-failure
 RestartSec=5s
 LimitNOFILE=65536

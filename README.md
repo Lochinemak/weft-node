@@ -9,19 +9,26 @@ wget -N https://raw.githubusercontent.com/Lochinemak/weft-node/main/script/insta
 bash install.sh --api-host 'https://panel.example.com' --node-id 1 --api-key '<server_token>'
 ```
 
-### Manage Service
+### Manage Service (aligned with `v2node`)
 
 ```bash
-systemctl status weft-node
-systemctl restart weft-node
-journalctl -u weft-node -f
-
-# Upgrade binary while keeping /etc/weft-node/config.yaml
-bash install.sh --update
-
-# Uninstall (add --purge to also remove /etc/weft-node)
-bash install.sh --uninstall
+weft-node                # interactive management menu
+weft-node start          # start service
+weft-node stop           # stop service
+weft-node restart        # restart service
+weft-node status         # show service status
+weft-node log            # follow logs (or pass journalctl args, e.g. weft-node log -n 50)
+weft-node enable         # enable start on boot
+weft-node disable        # disable start on boot
+weft-node config         # edit /etc/weft-node/config.yaml
+weft-node generate       # regenerate /etc/weft-node/config.yaml
+weft-node update         # upgrade to latest release (or: weft-node update v0.1.0)
+weft-node update_shell   # upgrade management CLI script
+weft-node version        # print installed binary version
+weft-node uninstall      # uninstall service & binary (add --purge to remove /etc/weft-node)
 ```
+
+Direct daemon flags (e.g. `weft-node -c /etc/weft-node/config.yaml`, `weft-node --version`) continue to forward directly to `/usr/local/weft-node/weft-node`.
 
 ## Manual Build & Run
 

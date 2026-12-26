@@ -24,8 +24,8 @@ jobs:
         with:
           go-version-file: go.mod
 
-      - name: Check install script syntax
-        run: bash -n script/install.sh
+      - name: Check shell script syntax
+        run: bash -n script/install.sh script/weft-node.sh
 
       - name: Run tests
         run: go test -race ./...
