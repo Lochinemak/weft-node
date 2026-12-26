@@ -1,0 +1,5 @@
+/weft-node
+/dist/
+config.yaml
+*.tar.gz
+.DS_Store

@@ -1,0 +1,8 @@
+api_host: "https://panel.example.com"
+token: "your-v2board-server-token"
+node_id: 1
+max_users: 64
+log_level: "info"
+# Optional extra allow_private prefixes merged with panel config:
+allow_private: []
+timeout_sec: 15
